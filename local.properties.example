@@ -1,0 +1,7 @@
+# Copy these settings into your ignored local.properties for live tests.
+# Keep sdk.dir if Android Studio has already created that file.
+# attribioPackageName=ir.example.testapp
+# attribioAppId=YOUR_APP_ID
+# attribioEventId=YOUR_PURCHASE_EVENT_UUID
+# attribioAnalyticsTagId=YOUR_ANALYTICS_TAG_UUID
+# attribioCartEventId=YOUR_ADD_TO_CART_EVENT_UUID

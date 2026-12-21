@@ -1,0 +1,108 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+// Read local configuration without putting live identifiers in source control.
+def localConfig = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) {
+    localFile.withInputStream { localConfig.load(it) }
+}
+def config = { String key -> providers.gradleProperty(key).orElse(localConfig.getProperty(key, '')).get().trim() }
+def appId = config('attribioAppId')
+def eventId = config('attribioEventId')
+def analyticsTagId = config('attribioAnalyticsTagId')
+def cartEventId = config('attribioCartEventId')
+def packageName = config('attribioPackageName')
+def liveConfigured = [appId, eventId, analyticsTagId, cartEventId, packageName].any { !it.isEmpty() }
+def uuidPattern = /(?i)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/
+if (liveConfigured) {
+    if (!(packageName ==~ /[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+/) || packageName == 'ir.attribio.sample.offline') {
+        throw new GradleException('Set attribioPackageName to your registered test application package.')
+    }
+    if (!(appId ==~ /[A-Za-z0-9]{9}/)) {
+        throw new GradleException('Set attribioAppId to your nine-character test App ID.')
+    }
+    if (!(eventId ==~ uuidPattern)) {
+        throw new GradleException('Set attribioEventId to your registered purchase event UUID.')
+    }
+    if ([analyticsTagId, cartEventId].any { !it.isEmpty() && !(it ==~ uuidPattern) }) {
+        throw new GradleException('Optional analytics and cart event IDs must be UUIDs.')
+    }
+}
+
+def sdkVersion = providers.gradleProperty('attribioSdkVersion').orElse('1.0.0').get()
+
+android {
+    namespace 'ir.attribio.sample'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'ir.attribio.sample'
+        minSdk 21
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    flavorDimensions 'mode'
+    productFlavors {
+        demo {
+            dimension 'mode'
+            applicationId 'ir.attribio.sample.offline'
+            buildConfigField 'boolean', 'OFFLINE_DEMO', 'true'
+            buildConfigField 'String', 'ATTRIBIO_APP_ID', '"demo00001"'
+            buildConfigField 'String', 'ATTRIBIO_EVENT_ID', '"00000000-0000-4000-8000-000000000001"'
+            buildConfigField 'String', 'ATTRIBIO_ANALYTICS_TAG_ID', '"00000000-0000-4000-8000-000000000002"'
+            buildConfigField 'String', 'ATTRIBIO_CART_EVENT_ID', '"00000000-0000-4000-8000-000000000003"'
+        }
+        live {
+            dimension 'mode'
+            applicationId liveConfigured ? packageName : 'ir.attribio.sample.live'
+            buildConfigField 'boolean', 'OFFLINE_DEMO', 'false'
+            buildConfigField 'String', 'ATTRIBIO_APP_ID', '"' + appId + '"'
+            buildConfigField 'String', 'ATTRIBIO_EVENT_ID', '"' + eventId + '"'
+            buildConfigField 'String', 'ATTRIBIO_ANALYTICS_TAG_ID', '"' + analyticsTagId + '"'
+            buildConfigField 'String', 'ATTRIBIO_CART_EVENT_ID', '"' + cartEventId + '"'
+        }
+    }
+    buildFeatures {
+        buildConfig true
+        compose true
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withFlavor('mode', 'live')) { variant ->
+        variant.enable = liveConfigured
+    }
+}
+
+dependencies {
+    implementation "ir.attribio:android-sdk:$sdkVersion"
+    implementation 'com.google.android.gms:play-services-ads-identifier:18.2.0'
+    implementation 'com.android.installreferrer:installreferrer:2.2'
+
+    implementation platform('androidx.compose:compose-bom:2024.12.01')
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    testImplementation 'junit:junit:4.13.2'
+}
